@@ -3,6 +3,7 @@ import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query } from '
 import { VentasService } from './ventas.service';
 import { CreateVentaDto } from './dto/create-venta.dto';
 import { QueryVentasDto } from './dto/query-ventas.dto';
+import { AddDetallesVentaDto, UpdateClienteVentaDto } from './dto/update-venta-extras.dto';
 import { UpdateEstadoVentaDto } from './dto/update-estado-venta.dto';
 
 @Controller('ventas')
@@ -12,6 +13,22 @@ export class VentasController {
     @Post()
     crear(@Body() dtoVenta: CreateVentaDto) {
         return this.ventasService.crearVenta(dtoVenta);
+    }
+
+    @Post(':id/detalles')
+    agregarDetalles(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() dto: AddDetallesVentaDto,
+    ) {
+        return this.ventasService.agregarDetallesVenta(id, dto);
+    }
+
+    @Patch(':id/cliente')
+    actualizarCliente(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() dto: UpdateClienteVentaDto,
+    ) {
+        return this.ventasService.actualizarClienteVenta(id, dto);
     }
 
     @Get()

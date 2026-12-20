@@ -9,6 +9,7 @@ import { CanalVenta, EstadoVenta, Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateVentaDto } from './dto/create-venta.dto';
 import { QueryVentasDto } from './dto/query-ventas.dto';
+import { AddDetallesVentaDto, UpdateClienteVentaDto } from './dto/update-venta-extras.dto';
 import { UpdateEstadoVentaDto } from './dto/update-estado-venta.dto';
 
 @Injectable()
@@ -135,7 +136,7 @@ export class VentasService {
             if (filtros.fechaDesde || filtros.fechaHasta) {
                 where.fecha = {
                     ...(filtros.fechaDesde ? { gte: new Date(filtros.fechaDesde) } : {}),
-                    ...(filtros.fechaHasta ? { lte: new Date(filtros.fechaHasta) } : {}),
+                    ...(filtros.fechaHasta ? { lte: new Date(`${filtros.fechaHasta}T23:59:59.999`) } : {}),
                 };
             }
 
@@ -213,6 +214,78 @@ export class VentasService {
         } catch (error) {
             this.handlePrismaError(error);
         }
+    }
+
+    async agregarDetallesVenta(id: number, dto: AddDetallesVentaDto) {
+        return this.prisma.$transaction(async (tx) => {
+            const venta = await tx.venta.findUnique({ where: { id } });
+            if (!venta) {
+                throw new NotFoundException(`No existe la venta con id ${id}`);
+            }
+            if (venta.estado === EstadoVenta.ANULADA) {
+                throw new BadRequestException('No se pueden agregar productos a una venta anulada');
+            }
+
+            let incrementoTotal = 0;
+
+            for (const item of dto.detalles) {
+                const producto = await tx.producto.findUnique({
+                    where: { id: item.productoId },
+                });
+                if (!producto || !producto.activo) {
+                    throw new NotFoundException(`Producto con id ${item.productoId} no disponible`);
+                }
+
+                const precio = Number(producto.precioActual);
+                incrementoTotal += precio * item.cantidad;
+
+                await tx.detalleVenta.create({
+                    data: {
+                        ventaId: id,
+                        productoId: item.productoId,
+                        cantidad: item.cantidad,
+                        precioAplicado: producto.precioActual,
+                        notas: item.notas?.trim() || null,
+                    },
+                });
+            }
+
+            return tx.venta.update({
+                where: { id },
+                data: {
+                    totalVenta: Number(venta.totalVenta) + incrementoTotal,
+                },
+                include: {
+                    cliente: true,
+                    detalles: { include: { producto: true } },
+                },
+            });
+        });
+    }
+
+    async actualizarClienteVenta(id: number, dto: UpdateClienteVentaDto) {
+        const venta = await this.prisma.venta.findUnique({ where: { id } });
+        if (!venta) {
+            throw new NotFoundException(`No existe la venta con id ${id}`);
+        }
+
+        if (dto.clienteId) {
+            const cliente = await this.prisma.cliente.findUnique({
+                where: { id: dto.clienteId },
+            });
+            if (!cliente) {
+                throw new NotFoundException(`No existe el cliente con id ${dto.clienteId}`);
+            }
+        }
+
+        return this.prisma.venta.update({
+            where: { id },
+            data: { clienteId: dto.clienteId ?? null },
+            include: {
+                cliente: true,
+                detalles: { include: { producto: true } },
+            },
+        });
     }
 
     private handlePrismaError(error: unknown): never {

@@ -21,112 +21,42 @@
   <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
   [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
 
-## Description
+# backlojustopos — API REST POS (Lo Justo)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+API REST backend desarrollada con **NestJS v12**, **Prisma v7** (`@prisma/adapter-pg`) y **PostgreSQL en Neon**, diseñada para la operación de punto de venta (POS) de **Lo Justo** (gestión de categorías, productos, clientes y ventas transaccionales) y desplegada en **Railway**.
 
-## Project setup
+## Arquitectura y módulos
 
-```bash
-$ npm install
-```
+- **Núcleo y configuración:** `AppModule` con `ConfigModule.forRoot({ isGlobal: true })`, `ValidationPipe` global (`whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`) y CORS configurable vía `CORS_ORIGINS`[cite: 14, 15, 21].
+- **Persistencia:** `PrismaModule` (global) y `PrismaService` extendiendo `PrismaClient` con `PrismaPg` (`connectionString` desde `DATABASE_URL`)[cite: 4, 5].
+- **Módulos de negocio:**
+  - `CategoriasModule`: creación, actualización y eliminación de categorías (con manejo de conflictos `P2002`, `P2025` y `P2003`)[cite: 6, 7, 8].
+  - `ProductosModule`: catálogo de productos activos/precios referenciados en las ventas[cite: 3].
+  - `ClientesModule`: CRUD completo y búsqueda (`?buscar=`) por nombres, apellidos, celular o correo, con historial de ventas[cite: 9, 10, 11].
+  - `VentasModule`: creación atómica en `prisma.$transaction` (resolución/creación de cliente, validación de productos activos, cálculo de `totalVenta` y `precioAplicado`), listado con filtros (`estado`, `canal`, `fechaDesde`, `fechaHasta`, `limite`), consulta por ID y cambio de estado (`PENDIENTE`, `PAGADA`, `ANULADA`, bloqueando reactivación de anuladas)[cite: 1, 2, 3].
 
-## Compile and run the project
+## Endpoints principales
 
-```bash
-# development
-$ npm run start
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| `POST` | `/categorias` | Crear categoría[cite: 6] |
+| `PATCH` | `/categorias/:id` | Actualizar categoría[cite: 6] |
+| `DELETE` | `/categorias/:id` | Eliminar categoría[cite: 6] |
+| `POST` | `/clientes` | Registrar cliente[cite: 9] |
+| `GET` | `/clientes?buscar=` | Listar o buscar clientes[cite: 9] |
+| `GET` | `/clientes/:id` | Obtener cliente y sus ventas[cite: 9] |
+| `PATCH` | `/clientes/:id` | Actualizar cliente[cite: 9] |
+| `DELETE` | `/clientes/:id` | Eliminar cliente[cite: 9] |
+| `POST` | `/ventas` | Crear venta en transacción (`clienteId` o `cliente`, no ambos)[cite: 1, 3] |
+| `GET` | `/ventas` | Listar ventas con filtros de caja[cite: 1, 3] |
+| `GET` | `/ventas/:id` | Detalle de venta con cliente y productos[cite: 1, 3] |
+| `PATCH` | `/ventas/:id/estado` | Cambiar estado de venta[cite: 1, 3] |
 
-# watch mode
-$ npm run start:dev
+## Variables de entorno
 
-# production mode
-$ npm run start:prod
-```
+Crea un archivo `.env` en la raíz (ignorado por Git; usa `.env.example` como referencia)[cite: 16]:
 
-## Run tests
-
-```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand:
-
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+```env
+DATABASE_URL="postgresql://usuario:password@host/pos_ventas?sslmode=require"
+PORT=3000
+CORS_ORIGINS="http://localhost:5173,[https://tu-frontend.vercel.app](https://tu-frontend.vercel.app)"
