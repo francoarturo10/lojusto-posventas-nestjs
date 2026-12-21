@@ -135,8 +135,12 @@ export class VentasService {
             }
             if (filtros.fechaDesde || filtros.fechaHasta) {
                 where.fecha = {
-                    ...(filtros.fechaDesde ? { gte: new Date(filtros.fechaDesde) } : {}),
-                    ...(filtros.fechaHasta ? { lte: new Date(`${filtros.fechaHasta}T23:59:59.999`) } : {}),
+                    ...(filtros.fechaDesde
+                        ? { gte: new Date(`${filtros.fechaDesde}T00:00:00.000-05:00`) }
+                        : {}),
+                    ...(filtros.fechaHasta
+                        ? { lte: new Date(`${filtros.fechaHasta}T23:59:59.999-05:00`) }
+                        : {}),
                 };
             }
 
