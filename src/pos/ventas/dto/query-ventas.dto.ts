@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsDateString, IsEnum, IsInt, IsOptional, Min } from 'class-validator';
-import { CanalVenta, EstadoVenta } from '../../../generated/prisma/enums.js';
+import { CanalVenta, EstadoVenta } from '../../../../generated/prisma/enums.js';
 
 export class QueryVentasDto {
     @IsOptional()

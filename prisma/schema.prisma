@@ -28,6 +28,26 @@ enum EstadoVenta {
   @@map("estado_venta")
 }
 
+enum UnidadMedida {
+  KG
+  G
+  L
+  ML
+  UNIDAD
+
+  @@map("unidad_medida")
+}
+
+enum TipoMovimiento {
+  ENTRADA_COMPRA
+  SALIDA_VENTA
+  SALIDA_CONSUMO
+  MERMA
+  AJUSTE
+
+  @@map("tipo_movimiento")
+}
+
 model Categoria {
   id        Int        @id @default(autoincrement()) @map("id_categoria")
   nombre    String     @unique @db.VarChar(100)
@@ -46,6 +66,7 @@ model Producto {
   activo        Boolean        @default(true)
   categoria     Categoria      @relation(fields: [categoriaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   detallesVenta DetalleVenta[]
+  recetas       Receta[]
 
   @@index([categoriaId])
   @@map("productos")
@@ -55,7 +76,7 @@ model Cliente {
   id            Int      @id @default(autoincrement()) @map("id_cliente")
   nombres       String   @db.VarChar(100)
   apePaterno    String   @map("ape_paterno") @db.VarChar(50)
-  apeMaterno    String?   @map("ape_materno") @db.VarChar(50)
+  apeMaterno    String?  @map("ape_materno") @db.VarChar(50)
   correo        String?  @unique @db.VarChar(150)
   celular       String?  @unique @db.VarChar(50)
   fechaRegistro DateTime @default(now()) @map("fecha_registro") @db.Timestamptz(6)
@@ -65,14 +86,15 @@ model Cliente {
 }
 
 model Venta {
-  id         Int            @id @default(autoincrement()) @map("id_venta")
-  clienteId  Int?           @map("id_cliente")
-  canal      CanalVenta     @default(LOCAL)
-  estado     EstadoVenta    @default(PENDIENTE)
-  totalVenta Decimal        @default(0) @map("total_venta") @db.Decimal(10, 2)
-  fecha      DateTime       @default(now()) @db.Timestamptz(6)
-  cliente    Cliente?       @relation(fields: [clienteId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  detalles   DetalleVenta[]
+  id          Int                    @id @default(autoincrement()) @map("id_venta")
+  clienteId   Int?                   @map("id_cliente")
+  canal       CanalVenta             @default(LOCAL)
+  estado      EstadoVenta            @default(PENDIENTE)
+  totalVenta  Decimal                @default(0) @map("total_venta") @db.Decimal(10, 2)
+  fecha       DateTime               @default(now()) @db.Timestamptz(6)
+  cliente     Cliente?               @relation(fields: [clienteId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  detalles    DetalleVenta[]
+  movimientos MovimientoInventario[]
 
   @@index([clienteId])
   @@index([fecha])
@@ -92,4 +114,63 @@ model DetalleVenta {
   @@index([ventaId])
   @@index([productoId])
   @@map("detalle_ventas")
+}
+
+model CategoriaInsumo {
+  id      Int      @id @default(autoincrement()) @map("id_categoria_insumo")
+  nombre  String   @unique @db.VarChar(100)
+  activo  Boolean  @default(true)
+  insumos Insumo[]
+
+  @@map("categorias_insumo")
+}
+
+model Insumo {
+  id                Int                    @id @default(autoincrement()) @map("id_insumo")
+  categoriaInsumoId Int                    @map("id_categoria_insumo")
+  nombre            String                 @unique @db.VarChar(120)
+  unidadMedida      UnidadMedida           @map("unidad_medida")
+  stockActual       Decimal                @default(0) @map("stock_actual") @db.Decimal(12, 4)
+  stockMinimo       Decimal                @default(0) @map("stock_minimo") @db.Decimal(12, 4)
+  costoPromedio     Decimal                @default(0) @map("costo_promedio") @db.Decimal(10, 4)
+  activo            Boolean                @default(true)
+  categoria         CategoriaInsumo        @relation(fields: [categoriaInsumoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  recetas           Receta[]
+  movimientos       MovimientoInventario[]
+
+  @@index([categoriaInsumoId])
+  @@map("insumos")
+}
+
+model Receta {
+  id         Int      @id @default(autoincrement()) @map("id_receta")
+  productoId Int      @map("id_producto")
+  insumoId   Int      @map("id_insumo")
+  cantidad   Decimal  @db.Decimal(12, 4)
+  producto   Producto @relation(fields: [productoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  insumo     Insumo   @relation(fields: [insumoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([productoId, insumoId])
+  @@index([productoId])
+  @@index([insumoId])
+  @@map("recetas")
+}
+
+model MovimientoInventario {
+  id         Int            @id @default(autoincrement()) @map("id_movimiento")
+  insumoId   Int            @map("id_insumo")
+  ventaId    Int?           @map("id_venta")
+  tipo       TipoMovimiento
+  cantidad   Decimal        @db.Decimal(12, 4)
+  costoTotal Decimal?       @map("costo_total") @db.Decimal(10, 2)
+  motivo     String?        @db.VarChar(255)
+  fecha      DateTime       @default(now()) @db.Timestamptz(6)
+  insumo     Insumo         @relation(fields: [insumoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  venta      Venta?         @relation(fields: [ventaId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([insumoId])
+  @@index([ventaId])
+  @@index([fecha])
+  @@index([tipo])
+  @@map("movimientos_inventario")
 }

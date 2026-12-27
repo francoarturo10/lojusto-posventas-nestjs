@@ -5,8 +5,8 @@ import {
     InternalServerErrorException,
     NotFoundException,
 } from '@nestjs/common';
-import { CanalVenta, EstadoVenta, Prisma } from '../../generated/prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+import { CanalVenta, EstadoVenta, Prisma } from '../../../generated/prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
 import { CreateVentaDto } from './dto/create-venta.dto';
 import { QueryVentasDto } from './dto/query-ventas.dto';
 import { AddDetallesVentaDto, UpdateClienteVentaDto } from './dto/update-venta-extras.dto';

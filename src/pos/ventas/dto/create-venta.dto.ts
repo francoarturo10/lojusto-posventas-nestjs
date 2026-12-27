@@ -12,7 +12,7 @@ import {
     Min,
     ValidateNested,
 } from 'class-validator';
-import { CanalVenta, EstadoVenta } from '../../../generated/prisma/client';
+import { CanalVenta, EstadoVenta } from '../../../../generated/prisma/client';
 
 export class ClienteVentaDto {
     @IsString({ message: 'Los nombres deben ser un texto' })
