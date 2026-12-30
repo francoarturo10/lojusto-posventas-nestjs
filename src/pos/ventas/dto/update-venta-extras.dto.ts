@@ -17,3 +17,10 @@ export class UpdateClienteVentaDto {
     @Min(1, { message: 'El clienteId no es válido' })
     clienteId?: number | null;
 }
+
+export class UpdateDetalleVentaDto {
+    @Type(() => Number)
+    @IsInt({ message: 'La cantidad debe ser un número entero' })
+    @Min(1, { message: 'La cantidad mínima es 1' })
+    cantidad: number;
+}

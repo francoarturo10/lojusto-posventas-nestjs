@@ -9,8 +9,9 @@ import { CanalVenta, EstadoVenta, Prisma } from '../../../generated/prisma/clien
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateVentaDto } from './dto/create-venta.dto';
 import { QueryVentasDto } from './dto/query-ventas.dto';
-import { AddDetallesVentaDto, UpdateClienteVentaDto } from './dto/update-venta-extras.dto';
+import { AddDetallesVentaDto, UpdateClienteVentaDto, UpdateDetalleVentaDto } from './dto/update-venta-extras.dto';
 import { UpdateEstadoVentaDto } from './dto/update-estado-venta.dto';
+import { UpdateCanalVentaDto } from './dto/update-canal-venta.dto';
 
 @Injectable()
 export class VentasService {
@@ -198,9 +199,9 @@ export class VentasService {
                     throw new NotFoundException(`No existe la venta con id ${id}`);
                 }
 
-                if (ventaActual.estado === EstadoVenta.ANULADA && dtoEstado.estado !== EstadoVenta.ANULADA) {
-                    throw new ConflictException('No se puede reactivar una venta anulada');
-                }
+                // if (ventaActual.estado === EstadoVenta.ANULADA && dtoEstado.estado !== EstadoVenta.ANULADA) {
+                //     throw new ConflictException('No se puede reactivar una venta anulada');
+                // }
 
                 return await tx.venta.update({
                     where: { id },
@@ -214,6 +215,38 @@ export class VentasService {
                         },
                     },
                 });
+            });
+        } catch (error) {
+            this.handlePrismaError(error);
+        }
+    }
+
+    async cambiarCanalVenta(id: number, dtoCanal: UpdateCanalVentaDto) {
+        try {
+            const ventaActual = await this.prisma.venta.findUnique({
+                where: { id },
+                select: { id: true, estado: true },
+            });
+
+            if (!ventaActual) {
+                throw new NotFoundException(`No existe la venta con id ${id}`);
+            }
+
+            if (ventaActual.estado === EstadoVenta.ANULADA) {
+                throw new BadRequestException('No se puede cambiar el canal de una venta anulada');
+            }
+
+            return await this.prisma.venta.update({
+                where: { id },
+                data: { canal: dtoCanal.canal },
+                include: {
+                    cliente: true,
+                    detalles: {
+                        include: {
+                            producto: true,
+                        },
+                    },
+                },
             });
         } catch (error) {
             this.handlePrismaError(error);
@@ -264,6 +297,78 @@ export class VentasService {
                     detalles: { include: { producto: true } },
                 },
             });
+        });
+    }
+
+    async actualizarDetalleVenta(ventaId: number, detalleId: number, dto: UpdateDetalleVentaDto) {
+        const venta = await this.prisma.venta.findUnique({
+            where: { id: ventaId },
+            include: { detalles: true },
+        });
+        if (!venta) {
+            throw new NotFoundException(`No existe la venta con id ${ventaId}`);
+        }
+        if (venta.estado === EstadoVenta.ANULADA) {
+            throw new BadRequestException('No se pueden modificar productos de una venta anulada');
+        }
+
+        const detalle = venta.detalles.find((d) => d.id === detalleId);
+        if (!detalle) {
+            throw new NotFoundException(`No existe el detalle con id ${detalleId} en la venta ${ventaId}`);
+        }
+
+        const nuevoTotal = venta.detalles.reduce(
+            (acc, d) => acc + Number(d.precioAplicado) * (d.id === detalleId ? dto.cantidad : d.cantidad),
+            0,
+        );
+
+        await this.prisma.detalleVenta.update({
+            where: { id: detalleId },
+            data: { cantidad: dto.cantidad },
+        });
+
+        return this.prisma.venta.update({
+            where: { id: ventaId },
+            data: { totalVenta: nuevoTotal },
+            include: {
+                cliente: true,
+                detalles: { include: { producto: true } },
+            },
+        });
+    }
+
+    async eliminarDetalleVenta(ventaId: number, detalleId: number) {
+        const venta = await this.prisma.venta.findUnique({
+            where: { id: ventaId },
+            include: { detalles: true },
+        });
+        if (!venta) {
+            throw new NotFoundException(`No existe la venta con id ${ventaId}`);
+        }
+        if (venta.estado === EstadoVenta.ANULADA) {
+            throw new BadRequestException('No se pueden eliminar productos de una venta anulada');
+        }
+
+        const detalle = venta.detalles.find((d) => d.id === detalleId);
+        if (!detalle) {
+            throw new NotFoundException(`No existe el detalle con id ${detalleId} en la venta ${ventaId}`);
+        }
+
+        const nuevoTotal = venta.detalles
+            .filter((d) => d.id !== detalleId)
+            .reduce((acc, d) => acc + Number(d.precioAplicado) * d.cantidad, 0);
+
+        await this.prisma.detalleVenta.delete({
+            where: { id: detalleId },
+        });
+
+        return this.prisma.venta.update({
+            where: { id: ventaId },
+            data: { totalVenta: nuevoTotal },
+            include: {
+                cliente: true,
+                detalles: { include: { producto: true } },
+            },
         });
     }
 
